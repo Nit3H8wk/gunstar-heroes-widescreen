@@ -21,6 +21,39 @@ build script makes the game program on your computer.
     <https://github.com/libsdl-org/SDL> or your distribution's package.
     The build needs the SDL3 headers (`SDL3/SDL.h`) and `libSDL3.so`.
 
+## RecompLauncher Easy Setup (release download)
+
+Each GitHub release has one file for Linux x86-64:
+
+```text
+GunstarHeroes-Widescreen-v0.1.2-Linux-x64.tar.gz
+```
+
+It holds `recomplauncher.json`, the `GunstarHeroes` program, the mod package,
+the recompilation map and the build tools (segarecomp, SDL3). It holds **no
+ROM** and **no built game**: the game is built from your own ROM.
+
+1. In RecompLauncher, add the repository as a recomp:
+   `https://github.com/Nit3H8wk/gunstar-heroes-widescreen` (or install the
+   release file by hand where your launcher looks for it).
+2. Press **Set Up** (Easy Setup). Pick your **Gunstar Heroes (USA)** ROM
+   (`.md`, `.bin` or `.gen`). The file is checked: the USA ROM is 1 MiB with
+   CRC32 `b813cf0d` and SHA-256 `f177810c…`.
+3. Easy Setup builds the game with the widescreen mod. This takes about one
+   minute on a fast PC, longer on a Steam Deck. It needs a C compiler (`cc`,
+   GCC or Clang) on your computer. On Ubuntu / Debian:
+   `sudo apt install gcc`.
+4. Press **Play**. The game starts in Enhanced Widescreen, 16:9.
+
+Your ROM stays where it is. The built game goes to the game's data folder
+(`recompdata/GunstarHeroes.bin`), and saves go to `recompdata/saves/`.
+
+This project is not listed on recomplauncher.com yet. To make it appear in the
+launcher's catalog, the repository owner can submit it there.
+
+The release file is made from this repository with
+`./scripts/make-release.sh 0.1.2`.
+
 ## Where to put the ROM file
 
 Put your ROM in the `roms` folder of this repository with this name:
@@ -78,6 +111,9 @@ cd gunstar-heroes-widescreen
 
 You can also use `./portable/GunstarHeroes` instead of `./portable/GunstarHeroes.sh`.
 Both set the portable settings and start the game in Enhanced Widescreen, 16:9.
+`portable/GunstarHeroes` is also the program in the release file: with
+`--prepare --game=<ROM>` it builds the game for RecompLauncher Easy Setup, and
+without arguments it starts the game.
 
 ## Widescreen mode
 
@@ -114,6 +150,8 @@ the wide margin.
 | `packages/` | Prebuilt mod package (no game data) |
 | `maps/` | Byte-free recompilation map for this exact cartridge image |
 | `portable/` | Launchers, viewer settings, license notices and the place for the built program |
+| `recomplauncher.json` | RecompLauncher Easy Setup manifest (also at the top of each release file) |
+| `scripts/make-release.sh` | Makes the release tar.gz for RecompLauncher |
 | `PROGRESS.md` | Work log: what was done, how it was checked, open items |
 | `LICENSE` | License of the mod source (MPL-2.0) |
 

@@ -6,6 +6,7 @@ roms/*
 portable/GunstarHeroes.bin
 portable/lib/
 build/
+dist/
 .cache/
 
 # Saves and states

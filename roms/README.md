@@ -30,6 +30,9 @@ sha256sum "roms/Gunstar Heroes (USA).md"
 The printed value must match the line above. Any other region or revision will
 not work, and `../build.sh` will refuse it.
 
+With RecompLauncher Easy Setup you do not copy the ROM here: Easy Setup asks
+for it and checks it when you set the game up (see the main `README.md`).
+
 ## Other file names and places
 
 The name above is only the default. You can keep your image anywhere and pass

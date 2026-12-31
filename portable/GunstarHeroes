@@ -1,21 +1,176 @@
 #!/usr/bin/env bash
-# Start Gunstar Heroes with the widescreen mod (16:9, Enhanced Widescreen).
-# Use this script or GunstarHeroes.sh; both set the bundled SDL3 library and
-# the portable viewer settings. Do not run GunstarHeroes.bin directly: without
-# these settings it falls back to the machine-wide viewer configuration, which
-# may be Extended Backgrounds (sprites beside the picture are then not drawn).
+# Gunstar Heroes Widescreen for Linux x86-64.
+#
+# One program does both jobs (RecompLauncher Easy Setup runs it the same way):
+#
+#   GunstarHeroes --prepare "--game=/path/to/Gunstar Heroes (USA).md"
+#       Checks your own ROM and builds the game from it.
+#   GunstarHeroes
+#       Starts the game (16:9, Enhanced Widescreen).
+#
+# Without RecompLauncher, run ./build.sh first, then start it here. With
+# RecompLauncher, Easy Setup runs --prepare and keeps the files in {data}.
 set -euo pipefail
+
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-export LD_LIBRARY_PATH="$DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-
-# Keep viewer settings and saves inside the portable folder.
-export SEGARECOMP_VIEWER_SETTINGS="$DIR/config/viewer-settings.cfg"
-export SEGARECOMP_SAVE_DIR="$DIR/saves"
-
-# Widescreen mod identity and its presentation defaults.
+ROM_SHA="f177810ce614be21c1a9214c0ca4d8f8d357b04a497c02fae185e4b2f97b6b87"
 PATCH_ID="491aaca475625ccec508b0a1b91864936f8db98a4a7277688e7ddd7fee53a344"
 BUILD_ID="9b7f1ef51b2a92847592713c6749392ac6db455c63d2343df2cd89de20c52070"
+
+prepare=0
+rom=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --prepare) prepare=1 ;;
+    --game=*) rom="${1#--game=}" ;;
+    --game) shift || true; rom="${1:-}" ;;
+    *) ;;
+  esac
+  shift
+done
+
+# ---------------------------------------------------------------------------
+# --prepare: check the ROM and build the game into {data}/GunstarHeroes.bin
+# ---------------------------------------------------------------------------
+if [ "$prepare" = 1 ]; then
+  data="${RECOMPLAUNCHER_DATA:-$DIR/recompdata}"
+  out="$data/GunstarHeroes.bin"
+
+  echo "progress 0.02 Checking your ROM"
+  if [ -z "$rom" ] || [ ! -f "$rom" ]; then
+    echo "No game ROM was given."
+    echo "wrong-input game No file was chosen. Pick your Gunstar Heroes (USA) ROM (.md, .bin or .gen)."
+    exit 1
+  fi
+  got="$(sha256sum -- "$rom" | cut -d' ' -f1)"
+  if [ "$got" != "$ROM_SHA" ]; then
+    echo "This file is not the USA release of Gunstar Heroes (1 MiB). SHA-256 found: $got"
+    echo "wrong-input game This ROM is not Gunstar Heroes (USA) for the Sega Genesis / Mega Drive. Pick the USA cartridge dump (.md, .bin or .gen)."
+    exit 1
+  fi
+
+  tools="$DIR/tools"
+  seg="$tools/segarecomp"
+  src="$tools/segarecomp-src"
+  sdl_inc="$tools/sdl3/include"
+  sdl_lib="$tools/sdl3/lib"
+  patch="$DIR/packages/gunstar-heroes-widescreen-cull.segapatch"
+  map="$DIR/maps/usa.map.json"
+  cc_bin="${CC:-cc}"
+
+  for f in "$seg" "$src/platforms/genesis/runtime/runtime.c" "$map" "$patch" "$sdl_inc/SDL3/SDL.h"; do
+    if [ ! -e "$f" ]; then
+      echo "The release is incomplete: $f is missing."
+      echo "Download the release again, or tell the project: https://github.com/Nit3H8wk/gunstar-heroes-widescreen/issues"
+      exit 1
+    fi
+  done
+  if [ ! -f "$sdl_lib/libSDL3.so.0" ] && [ ! -f "$sdl_lib/libSDL3.so" ]; then
+    echo "The release is incomplete: $sdl_lib/libSDL3.so.0 is missing."
+    echo "Download the release again, or tell the project: https://github.com/Nit3H8wk/gunstar-heroes-widescreen/issues"
+    exit 1
+  fi
+  if ! command -v "$cc_bin" >/dev/null 2>&1; then
+    echo "Missing: a C compiler (cc)."
+    echo "Install GCC or Clang (for example: sudo apt install gcc), then press Set Up again."
+    exit 1
+  fi
+
+  mkdir -p "$data"
+  tmpbase="${TMPDIR:-$data/tmp}"
+  mkdir -p "$tmpbase"
+  build="$tmpbase/gh-build"
+  rm -rf "$build"
+  mkdir -p "$build"
+  log="$build/build.log"
+  jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
+
+  echo "progress 0.05 Building the game with the widescreen mod (takes a few minutes)"
+  "$seg" build \
+    --rom "$rom" \
+    --output "$build/program" \
+    --cc "$cc_bin" \
+    --runtime-dir "$src/platforms/genesis" \
+    --recompilation-map "$map" \
+    --native-package "$patch" \
+    --native-identity "$PATCH_ID" \
+    --sdl3-include "$sdl_inc" \
+    --sdl3-lib "$sdl_lib" \
+    --jobs "$jobs" >"$log" 2>&1 &
+  pid=$!
+  start="$(date +%s)"
+  set +e
+  while :; do
+    state="$(sed 's/^[^)]*) //' "/proc/$pid/stat" 2>/dev/null | cut -d' ' -f1)"
+    if [ -z "$state" ] || [ "$state" = Z ]; then break; fi
+    sleep 15
+    state="$(sed 's/^[^)]*) //' "/proc/$pid/stat" 2>/dev/null | cut -d' ' -f1)"
+    if [ -z "$state" ] || [ "$state" = Z ]; then break; fi
+    now="$(date +%s)"
+    secs=$((now - start))
+    tenths=$((5 + (secs * 8) / 60))
+    [ "$tenths" -gt 90 ] && tenths=90
+    printf 'progress 0.%02d Building the game with the widescreen mod (%s s)\n' "$tenths" "$secs"
+  done
+  wait "$pid"
+  rc=$?
+  set -e
+
+  if [ "$rc" != 0 ] || [ ! -x "$build/program/game" ]; then
+    tail -n 10 "$log" || true
+    echo "The build stopped with code $rc."
+    if [ "$rc" != 0 ] && ! command -v "$cc_bin" >/dev/null 2>&1; then
+      echo "Missing: a C compiler (cc). Install GCC or Clang, then press Set Up again."
+    else
+      echo "The build did not finish. The lines above show why. Report it at https://github.com/Nit3H8wk/gunstar-heroes-widescreen/issues with these lines."
+    fi
+    rm -rf "$build" || true
+    exit 1
+  fi
+
+  cp "$build/program/game" "$out.new"
+  chmod +x "$out.new"
+  mv -f "$out.new" "$out"
+  rm -rf "$build" || true
+  echo "progress 1 Your game is ready"
+  exit 0
+fi
+
+# ---------------------------------------------------------------------------
+# Play: start the game
+# ---------------------------------------------------------------------------
+if [ -n "${RECOMPLAUNCHER_DATA:-}" ]; then
+  data="$RECOMPLAUNCHER_DATA"
+  game="$data/GunstarHeroes.bin"
+  cfg="$data/viewer-settings.cfg"
+  saves="$data/saves"
+  libdir="$DIR/tools/sdl3/lib"
+else
+  # Manual use: build.sh put the program beside this script.
+  data="$DIR"
+  game="$DIR/GunstarHeroes.bin"
+  cfg="$DIR/config/viewer-settings.cfg"
+  saves="$DIR/saves"
+  libdir="$DIR/lib"
+fi
+
+if [ ! -x "$game" ]; then
+  echo "Gunstar Heroes is not built yet." >&2
+  echo "Set it up from RecompLauncher (Easy Setup), or run ./build.sh once in the repository." >&2
+  exit 1
+fi
+mkdir -p "$saves"
+if [ "$cfg" != "$DIR/config/viewer-settings.cfg" ] && [ ! -f "$cfg" ]; then
+  cp "$DIR/config/viewer-settings.cfg" "$cfg"
+fi
+
+export LD_LIBRARY_PATH="$libdir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+# Keep viewer settings and saves inside the game's data folder.
+export SEGARECOMP_VIEWER_SETTINGS="$cfg"
+export SEGARECOMP_SAVE_DIR="$saves"
+
+# Widescreen mod identity and its presentation defaults.
 export SEGARECOMP_SAVE_VARIANT="$PATCH_ID"
 export SEGARECOMP_PATCH_ID="$PATCH_ID"
 export SEGARECOMP_PATCH_WIDESCREEN="enhanced_gameplay"
@@ -25,4 +180,4 @@ export SEGARECOMP_PROFILE_ID="$BUILD_ID"
 export SEGARECOMP_ROM_SHA256="$BUILD_ID"
 export SEGARECOMP_GENESIS_REGION="usa"
 
-exec "$DIR/GunstarHeroes.bin" "$@"
+exec "$game" "$@"

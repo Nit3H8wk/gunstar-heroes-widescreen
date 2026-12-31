@@ -1,0 +1,31 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Gunstar Heroes Widescreen",
+  "repo": "Nit3H8wk/gunstar-heroes-widescreen",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Gunstar Heroes (USA) ROM (.md, .bin or .gen)",
+      "help": "The USA Sega Genesis / Mega Drive cartridge dump, 1 MiB. Only the USA release works.",
+      "role": "game",
+      "formats": [
+        { "type": "file", "extensions": ["md", "bin", "gen"] }
+      ],
+      "dumps": [
+        { "name": "Gunstar Heroes (USA)", "size": 1048576, "crc32": "b813cf0d" }
+      ]
+    }
+  ],
+  "prepare": {
+    "program": ["GunstarHeroes"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Building Gunstar Heroes with the widescreen mod",
+    "done": ["{data}/GunstarHeroes.bin"]
+  },
+  "start": {
+    "program": ["GunstarHeroes"],
+    "opens": "game"
+  },
+  "saves": ["{data}/saves/"]
+}

@@ -104,3 +104,34 @@ Public repository: <https://github.com/Nit3H8wk/gunstar-heroes-widescreen> (stag
 - Bump the mod version (0.1.2) and repack the package, then update `package.json`, `mod/README.md`, the package file name and the identity in `build.sh`, the portable launchers and `README.md` if the package goes upstream.
 - Commit the modified files in `work/segarecomp-patches` when ready.
 - Ask the user to confirm the arm shows after a fresh start with `./GunstarHeroes.sh`.
+
+## RecompLauncher Easy Setup release
+
+Goal: a GitHub release that hooks into RecompLauncher's Easy Setup, so a player picks their own ROM there and the launcher builds and starts the game.
+
+Rules used (read from RecompLauncher 0.95.0-beta.3 strings, its JSON schema at <https://recomplauncher.com/schema/recomplauncher.json>, and `docs/DEVELOPERS.md` + `docs/ADD-SUPPORT.md` in <https://github.com/elripalda/RecompLauncher>):
+
+- The launcher installs straight from GitHub releases and reads `recomplauncher.json` at the top of the release file. For a game input, `sha256` is not checked; `dumps` (`name`, `size`, `crc32`) gives the "Matches the verified ..." badge. A build step is `prepare` (same program as `start`), with `prepare.done`; a wrong picked file is refused with `wrong-input <id> <reason>` and exit code != 0.
+- One program does both jobs: `GunstarHeroes` (in `portable/` and at the top of the release) runs `--prepare --game=<ROM>` to build, and runs the built game without arguments. `start.program` and `prepare.program` are both `["GunstarHeroes"]`, `prepare.args` = `["--prepare", "--game={input:game}"]`, `prepare.done` = `["{data}/GunstarHeroes.bin"]`, `start.opens` = `"game"`, `saves` = `["{data}/saves/"]`, input `game` takes `.md`, `.bin`, `.gen` with the USA dump (`size` 1048576, `crc32` `b813cf0d`).
+- `scripts/make-release.sh` builds `dist/GunstarHeroes-Widescreen-v<version>-Linux-x64.tar.gz`: `recomplauncher.json`, `GunstarHeroes`, `config/`, `licenses/`, `packages/`, `maps/`, `README.md`, `LICENSE`, `tools/segarecomp` (CLI), `tools/segarecomp-src/` (`platforms/genesis`, `platforms/sdk`, `libs`, `third_party`; needed by the build), `tools/sdl3/include/SDL3` and `tools/sdl3/lib/libSDL3.so.0`. No ROM and no built program.
+- The player's only extra need is a C compiler (`cc`). The script prints a clear line if it is missing, and `wrong-input game ...` if the ROM SHA-256 is not `f177810c...`.
+- The build uses the segarecomp version pinned in `build.sh` (`183288c...`); SDL3 is the system one (3.4.22).
+
+Tests (local, Linux x86-64):
+
+- `recomplauncher.json` passes the official JSON schema (jsonschema, 0 errors).
+- `make-release.sh` made `dist/GunstarHeroes-Widescreen-v0.1.2-Linux-x64.tar.gz` (11264013 bytes, SHA-256 `6a572964b044fef36c1f45443cdf366b4771d27f2f6e34e14db59c0e56196ed3`); archive contains no ROM and no `GunstarHeroes.bin`.
+- Extracted with `tar` and ran `RECOMPLAUNCHER_DATA=<dir> ./GunstarHeroes --prepare --game="<USA ROM>"`: progress lines, exit 0 in 60 s, wrote `<dir>/GunstarHeroes.bin` (25731176 bytes, SHA-256 `5c27509f1baccffa5f3e45603c7a9695135f2677d3b26ebb0cc5e45be3c49d7d`; differs from the earlier builds, build paths are in the generated code).
+- Started it with `RECOMPLAUNCHER_DATA=<dir> ./GunstarHeroes` and dummy SDL video/audio: mod loaded with package identity `491aaca...`, `faulted` false, viewer presented frames for 8 s; viewer settings and saves went to `<dir>`.
+- Wrong file (`/etc/hostname`) gives the `wrong-input game ...` line and exit 1; `CC=/nonexistent/cc` gives the "Missing: a C compiler" lines and exit 1; start before setup gives a message and exit 1.
+
+Not verified:
+
+- Not installed through RecompLauncher itself (no click-through of Easy Setup in the launcher window); the launcher was not run.
+- No test on a PC without a compiler, or on Steam Deck, or with a real display.
+- The repository is not submitted on recomplauncher.com, so the launcher catalog does not show it yet; the user can add the repo or submit it.
+
+Open items:
+
+- Publish the release (tag `v0.1.2`, asset `GunstarHeroes-Widescreen-v0.1.2-Linux-x64.tar.gz`) and submit the repo on recomplauncher.com if wanted.
+- Consider a GitHub Actions workflow to build the release file (the guide asks for CI-built releases for listing).
