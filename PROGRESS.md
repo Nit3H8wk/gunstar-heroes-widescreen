@@ -133,5 +133,5 @@ Not verified:
 
 Open items:
 
-- Publish the release (tag `v0.1.2`, asset `GunstarHeroes-Widescreen-v0.1.2-Linux-x64.tar.gz`) and submit the repo on recomplauncher.com if wanted.
+- Released: tag `v0.1.2`, asset `GunstarHeroes-Widescreen-v0.1.2-Linux-x64.tar.gz` (size 11264013, SHA-256 `6a572964...`), downloaded back and checked. Still open: submit the repo on recomplauncher.com if wanted.
 - Consider a GitHub Actions workflow to build the release file (the guide asks for CI-built releases for listing).
