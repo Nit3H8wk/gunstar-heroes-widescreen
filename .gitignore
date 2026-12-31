@@ -1,0 +1,13 @@
+# Game data: never commit
+roms/*
+!roms/README.md
+
+# Built program and runtime (made by build.sh)
+portable/GunstarHeroes.bin
+portable/lib/
+build/
+.cache/
+
+# Saves and states
+portable/saves/*
+!portable/saves/.gitkeep
